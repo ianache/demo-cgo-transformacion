@@ -53,6 +53,34 @@ Salida (`result`), con las mismas propiedades y `event_timestamp` igual a `devic
 - `frame_type` distinto de `"position"` lanza `ValueError`.
 - Nunca se usa la hora de procesamiento. La trama de entrada no se modifica.
 
+## API: obtener las posiciones transformadas
+
+Función pública de Python (sin endpoint HTTP) para registrar tramas y obtener
+todas las posiciones transformadas:
+
+```python
+from cgo_transformacion import obtener_posiciones_transformadas, registrar_posicion
+
+registrar_posicion(frame)           # transforma la trama y la guarda
+posiciones = obtener_posiciones_transformadas()  # lista completa
+```
+
+Reglas:
+
+- Las posiciones se guardan en memoria, en el almacén por defecto del proceso
+  (`AlmacenPosiciones`). Se pierden al terminar el proceso; no hay persistencia.
+- `obtener_posiciones_transformadas()` devuelve **todas** las posiciones, en orden
+  de llegada, sin paginación ni filtros. Sin posiciones registradas, devuelve `[]`.
+- Cada elemento devuelto es igual a la salida de `transform_position` (incluido
+  `event_timestamp`).
+- Una trama inválida (`ValueError` de `transform_position`) no se guarda ni se devuelve.
+- Tanto las tramas guardadas como la lista devuelta son copias: modificarlas no
+  altera el estado del almacén.
+- `transform_position` no cambia.
+
+Para usar un almacén propio (por ejemplo, en pruebas), se pasa como argumento
+`almacen=AlmacenPosiciones()` a ambas funciones.
+
 ### Pruebas
 
 Dependencias de desarrollo: `pip install -e ".[dev]"`, después `pytest`.
