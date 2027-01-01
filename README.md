@@ -41,7 +41,8 @@ Salida (`result`), con las mismas propiedades y `event_timestamp` igual a `devic
   "latitude": -12.0464,
   "longitude": -77.0428,
   "device_timestamp": "2026-01-02T03:04:05Z",
-  "event_timestamp": "2026-01-02T03:04:05Z"
+  "event_timestamp": "2026-01-02T03:04:05Z",
+  "vehicle_id": "dev-001"
 }
 ```
 
@@ -52,6 +53,12 @@ Salida (`result`), con las mismas propiedades y `event_timestamp` igual a `devic
   horaria, se lanza `ValueError`.
 - `frame_type` distinto de `"position"` lanza `ValueError`.
 - Nunca se usa la hora de procesamiento. La trama de entrada no se modifica.
+- `vehicle_id` siempre está presente en la salida y tiene el mismo valor que
+  `device_id`, normalizado: string, sin espacios al inicio o al final, y en
+  minúsculas (por ejemplo `" DEV-001 "` → `"dev-001"`).
+- Si `device_id` falta, no es string o queda vacío tras recortarlo, `vehicle_id`
+  es `None`. No se lanza `ValueError` por este motivo.
+- `device_id` se conserva sin cambios en la salida.
 
 ## API: obtener las posiciones transformadas
 
@@ -71,12 +78,11 @@ Reglas:
   (`AlmacenPosiciones`). Se pierden al terminar el proceso; no hay persistencia.
 - `obtener_posiciones_transformadas()` devuelve **todas** las posiciones, en orden
   de llegada, sin paginación ni filtros. Sin posiciones registradas, devuelve `[]`.
-- Cada elemento devuelto es igual a la salida de `transform_position` (incluido
-  `event_timestamp`).
+- Cada elemento devuelto es igual a la salida de `transform_position` (incluidos
+  `event_timestamp` y `vehicle_id`).
 - Una trama inválida (`ValueError` de `transform_position`) no se guarda ni se devuelve.
 - Tanto las tramas guardadas como la lista devuelta son copias: modificarlas no
   altera el estado del almacén.
-- `transform_position` no cambia.
 
 Para usar un almacén propio (por ejemplo, en pruebas), se pasa como argumento
 `almacen=AlmacenPosiciones()` a ambas funciones.

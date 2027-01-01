@@ -79,3 +79,53 @@ def test_missing_frame_type_raises():
 
     with pytest.raises(ValueError, match="Tipo de trama no soportado"):
         transform_position(frame)
+
+
+@pytest.mark.parametrize(
+    ("device_id", "expected"),
+    [
+        ("DEV-001", "dev-001"),
+        ("  DEV-001  ", "dev-001"),
+        ("dev-002", "dev-002"),
+        ("\tVeh_Ab 3\n", "veh_ab 3"),
+        ("ABC123", "abc123"),
+    ],
+)
+def test_vehicle_id_is_canonical_for_valid_frames(device_id, expected):
+    result = transform_position(_frame(device_id=device_id, device_timestamp="2026-01-02T03:04:05-05:00"))
+
+    assert result["vehicle_id"] == expected
+    assert isinstance(result["vehicle_id"], str)
+    assert result["vehicle_id"] == result["vehicle_id"].strip()
+    assert result["vehicle_id"] == result["vehicle_id"].lower()
+    # device_id se conserva sin cambios.
+    assert result["device_id"] == device_id
+
+
+def test_vehicle_id_is_not_added_to_input_frame():
+    frame = _frame()
+    transform_position(frame)
+
+    assert "vehicle_id" not in frame
+
+
+@pytest.mark.parametrize("device_id", [None, "", "   ", "\t\n"])
+def test_missing_or_blank_device_id_gives_null_vehicle_id(device_id):
+    frame = _frame()
+    if device_id is None:
+        del frame["device_id"]
+    else:
+        frame["device_id"] = device_id
+
+    result = transform_position(frame)
+
+    assert "vehicle_id" in result
+    assert result["vehicle_id"] is None
+
+
+@pytest.mark.parametrize("device_id", [12345, ["DEV-001"], {"id": "DEV-001"}])
+def test_non_string_device_id_gives_null_vehicle_id(device_id):
+    result = transform_position(_frame(device_id=device_id))
+
+    assert "vehicle_id" in result
+    assert result["vehicle_id"] is None
