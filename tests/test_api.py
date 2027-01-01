@@ -40,6 +40,23 @@ def test_returns_all_positions_in_arrival_order_equal_to_transform_output():
     ]
 
 
+def test_vehicle_id_matches_transform_position_for_each_frame():
+    almacen = AlmacenPosiciones()
+    frames = [
+        _frame(device_id="DEV-001", device_timestamp="2026-01-02T03:04:05Z"),
+        _frame(device_id="  dev-002 ", device_timestamp="2026-01-02T03:04:06-05:00"),
+        _frame(device_id="", device_timestamp="2026-01-02T03:04:07.250Z"),
+    ]
+
+    devueltos = [registrar_posicion(frame, almacen=almacen) for frame in frames]
+    guardados = obtener_posiciones_transformadas(almacen=almacen)
+
+    esperados = [transform_position(frame)["vehicle_id"] for frame in frames]
+    assert [r["vehicle_id"] for r in devueltos] == esperados
+    assert [g["vehicle_id"] for g in guardados] == esperados
+    assert esperados == ["dev-001", "dev-002", None]
+
+
 def test_returns_empty_list_when_no_positions_registered():
     assert obtener_posiciones_transformadas(almacen=AlmacenPosiciones()) == []
 
@@ -59,6 +76,7 @@ def test_invalid_frame_is_not_stored_nor_returned():
 
     assert len(resultado) == 1
     assert resultado[0]["device_id"] == "DEV-001"
+    assert resultado[0]["vehicle_id"] == "dev-001"
 
 
 def test_mutating_returned_list_does_not_alter_store():

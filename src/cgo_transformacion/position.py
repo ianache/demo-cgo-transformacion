@@ -11,11 +11,18 @@ __all__ = ["transform_position"]
 _SUPPORTED_FRAME_TYPE = "position"
 _TIMESTAMP_FIELD = "device_timestamp"
 _EVENT_TIMESTAMP_FIELD = "event_timestamp"
+_DEVICE_ID_FIELD = "device_id"
+_VEHICLE_ID_FIELD = "vehicle_id"
 
 # RFC 3339 (section 5.6): date-time con 'T' o espacio, offset 'Z' o ±HH:MM obligatorio.
 _RFC3339_PATTERN = re.compile(
     r"^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(\.\d+)?"
     r"([Zz]|[+-]\d{2}:\d{2})$"
+)
+
+# Fecha-hora sin offset: se rechaza con un mensaje específico de zona horaria.
+_NAIVE_DATETIME_PATTERN = re.compile(
+    r"^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?$"
 )
 
 
@@ -30,6 +37,10 @@ def _validate_device_timestamp(value: object) -> str:
         )
 
     match = _RFC3339_PATTERN.match(value)
+    if match is None and _NAIVE_DATETIME_PATTERN.match(value):
+        raise ValueError(
+            f"'{_TIMESTAMP_FIELD}' debe incluir zona horaria (Z u offset explícito): {value!r}"
+        )
     if match is None:
         raise ValueError(
             f"'{_TIMESTAMP_FIELD}' tiene un formato inválido: {value!r}. "
@@ -54,11 +65,25 @@ def _validate_device_timestamp(value: object) -> str:
     return value
 
 
+def _normalize_vehicle_id(value: object) -> str | None:
+    """Deriva ``vehicle_id`` de ``device_id`` con formato canónico.
+
+    Regla: string, sin espacios al inicio/final, en minúsculas. Si el valor
+    falta, no es string o queda vacío tras recortarlo, devuelve ``None``.
+    """
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip().lower()
+    return normalized or None
+
+
 def transform_position(frame: dict[str, object]) -> dict[str, object]:
-    """Transforma una trama de posición agregando ``event_timestamp``.
+    """Transforma una trama de posición agregando ``event_timestamp`` y ``vehicle_id``.
 
     ``event_timestamp`` toma exactamente el valor de ``device_timestamp``; nunca
-    se usa la hora de procesamiento. La trama de entrada no se modifica.
+    se usa la hora de procesamiento. ``vehicle_id`` es el ``device_id`` normalizado
+    (ver ``_normalize_vehicle_id``) y es ``None`` si no hay un valor utilizable.
+    ``device_id`` se conserva sin cambios. La trama de entrada no se modifica.
 
     Raises:
         ValueError: si ``frame_type`` no es ``"position"``, o si
@@ -78,4 +103,5 @@ def transform_position(frame: dict[str, object]) -> dict[str, object]:
 
     result = copy.deepcopy(frame)
     result[_EVENT_TIMESTAMP_FIELD] = device_timestamp
+    result[_VEHICLE_ID_FIELD] = _normalize_vehicle_id(frame.get(_DEVICE_ID_FIELD))
     return result
